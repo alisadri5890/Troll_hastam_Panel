@@ -95,7 +95,13 @@ function B({ uuid, host, ips }) {
   return l;
 }
 
-function S(o) { return btoa(`${B(o).join("\n")}\n`); }
+function S(o) {
+  const lines = B(o);
+  const notice = "به  تلگرام ما سر بزنید @troll_hastam";
+  const fake = `vless://${K}@127.0.0.1:1?encryption=none&security=tls&type=ws&sni=${o.host}&fp=chrome&alpn=http%2F1.1&host=${o.host}&path=${encodeURIComponent(P)}#${encodeURIComponent(notice)}`;
+  lines.unshift(fake);
+  return btoa(unescape(encodeURIComponent(`${lines.join("\n")}\n`)));
+}
 
 function T(pathname) { const t = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname; return t === `/Troll_hastam/${K}`; }
 
