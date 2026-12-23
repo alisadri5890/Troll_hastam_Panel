@@ -11,13 +11,11 @@ const C = [
   "chess.com",
 ];
 
-const K = "b5b0fd4a-a755-488a-a890-8f75e5555bbc";
 const TELEGRAM_LINK = '<a href="https://t.me/troll_hastam">@Troll_hastam</a>';
-const P = `/Troll_hastam/${K}?ed=2048`;
 
 function L(a) { return a.includes(":") ? `[${a}]` : a; }
 
-function link({ uuid, host, address, port }) {
+function link({ uuid, host, address, port, path }) {
   const q = new URLSearchParams();
   q.set("encryption", "none");
   q.set("security", "tls");
@@ -26,7 +24,7 @@ function link({ uuid, host, address, port }) {
   q.set("fp", "chrome");
   q.set("alpn", "http/1.1");
   q.set("host", host);
-  q.set("path", P);
+  q.set("path", path);
   const n = encodeURIComponent(`@Troll_Hastam - ${address}-${port}`);
   return `${atob("dmxlc3M6Ly8=")}${uuid}@${L(address)}:${port}?${q.toString()}#${n}`;
 }
@@ -86,11 +84,11 @@ function p(b, id) {
   return { command: c, port, host: h, rest: b.subarray(o) };
 }
 
-function B({ uuid, host, ips }) {
+function B({ uuid, host, ips, path }) {
   const a = ips.length ? ips : [host];
   const l = [];
   for (const address of a) {
-    for (const port of [443, 8443]) l.push(link({ uuid, host, address, port }));
+    for (const port of [443, 8443]) l.push(link({ uuid, host, address, port, path }));
   }
   return l;
 }
@@ -98,12 +96,12 @@ function B({ uuid, host, ips }) {
 function S(o) {
   const lines = B(o);
   const notice = "به  تلگرام ما سر بزنید @troll_hastam";
-  const fake = `vless://${K}@127.0.0.1:1?encryption=none&security=tls&type=ws&sni=${o.host}&fp=chrome&alpn=http%2F1.1&host=${o.host}&path=${encodeURIComponent(P)}#${encodeURIComponent(notice)}`;
+  const fake = `vless://${o.uuid}@127.0.0.1:1?encryption=none&security=tls&type=ws&sni=${o.host}&fp=chrome&alpn=http%2F1.1&host=${o.host}&path=${encodeURIComponent(o.path)}#${encodeURIComponent(notice)}`;
   lines.unshift(fake);
   return btoa(unescape(encodeURIComponent(`${lines.join("\n")}\n`)));
 }
 
-function T(pathname) { const t = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname; return t === `/Troll_hastam/${K}`; }
+function T(pathname, uuid) { const t = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname; return t === `/Troll_hastam/${uuid}`; }
 
 function Lh(host) {
   const n = host.toLowerCase().replace(/^\[|\]$/g, "");
@@ -139,7 +137,7 @@ function ed(r) {
   }
 }
 
-async function rl(ws, early) {
+async function rl(ws, early, uuid) {
   const queue = [];
   let notify = null;
   let closed = false;
@@ -157,7 +155,7 @@ async function rl(ws, early) {
   let buf = early?.length ? early : new Uint8Array(0);
   let parsed = null;
   while (!parsed) {
-    const attempt = p(buf, u(K));
+    const attempt = p(buf, u(uuid));
     if (attempt === null) {
       if (buf.length > 8192) { ws.close(1008, "bad"); return; }
       const more = await next();
@@ -225,8 +223,9 @@ async function rl(ws, early) {
   await upload.catch(() => {});
 }
 
-function sub(hostname) {
-  const body = S({ uuid: K, host: hostname, ips: C });
+function sub(hostname, uuid) {
+  const p = `/Troll_hastam/${uuid}?ed=2048`;
+  const body = S({ uuid, host: hostname, ips: C, path: p });
   return new Response(body, {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "profile-update-interval": "24" },
   });
@@ -234,7 +233,7 @@ function sub(hostname) {
 
 const TELEGRAM_PAGE = `<!DOCTYPE html><html lang="fa"><head><meta charset="utf-8"><title>تلگرام ما</title></head><body style="font-family:Tahoma,arial,sans-serif;text-align:center;padding-top:20vh"><h1>تلگرام ما ${TELEGRAM_LINK}</h1></body></html>`;
 
-async function handleRequest(request) {
+async function handleRequest(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
 
@@ -244,7 +243,7 @@ async function handleRequest(request) {
     return new Response(TELEGRAM_PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   }
 
-  if (!T(path)) return new Response(null, { status: 404 });
+  if (!T(path, env.K)) return new Response(null, { status: 404 });
 
   if (request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
     const [client, server] = Object.values(new WebSocketPair());
@@ -252,15 +251,15 @@ async function handleRequest(request) {
     const early = ed(request);
     const headers = new Headers();
     if (early?.echo) headers.set("Sec-WebSocket-Protocol", early.echo);
-    rl(server, early?.bytes).catch(() => { try { server.close(); } catch {} });
+    rl(server, early?.bytes, env.K).catch(() => { try { server.close(); } catch {} });
     return new Response(null, { status: 101, webSocket: client, headers });
   }
 
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405 });
   if (request.method === "HEAD") return new Response(null, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
-  return sub(url.hostname);
+  return sub(url.hostname, env.K);
 }
 
 export default {
-  async fetch(request) { return handleRequest(request); },
+  async fetch(request, env) { return handleRequest(request, env); },
 };
